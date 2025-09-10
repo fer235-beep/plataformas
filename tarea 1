@@ -1,0 +1,70 @@
+#!/bin/bash
+
+# ==========================
+# Script de respaldos diarios y semanales
+# ==========================
+
+# CONFIGURACIÓN
+SOURCE_DIR="$1"               # Ruta de la carpeta a respaldar (se pasa como argumento)
+BACKUP_DIR="$HOME/backups"    # Carpeta donde se guardarán los respaldos
+TODAY=$(date +%Y-%m-%d)       # Fecha de hoy
+DAY_OF_WEEK=$(date +%u)       # Día de la semana (1=lunes, 7=domingo)
+
+# Crear carpeta de respaldos si no existe
+mkdir -p "$BACKUP_DIR/daily"
+
+# Función para crear respaldo diario
+backup_daily() {
+    DAILY_DIR="$BACKUP_DIR/daily/$TODAY"
+    mkdir -p "$DAILY_DIR"
+    cp -r "$SOURCE_DIR" "$DAILY_DIR/"
+    echo "✅ Respaldo diario creado en: $DAILY_DIR"
+}
+
+# Función para crear respaldo semanal
+backup_weekly() {
+    WEEKLY_NAME="week-$(date +%Y-%m-%d).zip"
+    cd "$BACKUP_DIR/daily" || exit
+    zip -r "$BACKUP_DIR/$WEEKLY_NAME" ./*
+    echo "📦 Respaldo semanal creado: $BACKUP_DIR/$WEEKLY_NAME"
+
+    # Borrar respaldos diarios después de empaquetar
+    rm -rf "$BACKUP_DIR/daily"/*
+    echo "🗑️ Respaldos diarios eliminados."
+}
+
+# Función para restaurar respaldo
+restore_backup() {
+    echo "📂 Respaldos disponibles:"
+    ls "$BACKUP_DIR"
+
+    read -p "Escribe el nombre del respaldo a restaurar: " FILE
+    read -p "Escribe la ruta donde quieres restaurar: " DEST
+
+    if [[ "$FILE" == *.zip ]]; then
+        unzip "$BACKUP_DIR/$FILE" -d "$DEST"
+    else
+        cp -r "$BACKUP_DIR/$FILE" "$DEST"
+    fi
+    echo "✅ Respaldo restaurado en: $DEST"
+}
+
+# ==========================
+# FLUJO PRINCIPAL
+# ==========================
+case "$2" in
+    backup)
+        backup_daily
+        if [[ "$DAY_OF_WEEK" -eq 7 ]]; then
+            backup_weekly
+        fi
+        ;;
+    restore)
+        restore_backup
+        ;;
+    *)
+        echo "Uso:"
+        echo "./backup.sh <carpeta> backup    -> Crear respaldo"
+        echo "./backup.sh <carpeta> restore   -> Restaurar respaldo"
+        ;;
+esac
